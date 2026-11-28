@@ -1,0 +1,52 @@
+{
+  "name": "rondon",
+  "version": "1.0.0",
+  "description": "rondon.ia — CLI Agêntico Muito Verde (TypeScript + Ink)",
+  "license": "MIT",
+  "author": "Muito Verde Inova Simples (I.S.)",
+  "engines": {
+    "node": ">=20"
+  },
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/muitoverde/rondon-cli.git"
+  },
+  "homepage": "https://github.com/muitoverde/rondon-cli#readme",
+  "bugs": {
+    "url": "https://github.com/muitoverde/rondon-cli/issues"
+  },
+  "keywords": [
+    "rondon",
+    "muito-verde",
+    "cli",
+    "ai",
+    "agent"
+  ],
+  "type": "module",
+  "bin": {
+    "rondon": "dist/index.js",
+    "rondon.ia": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md"
+  ],
+  "scripts": {
+    "build": "tsc",
+    "dev": "tsx src/index.tsx",
+    "start": "node dist/index.js"
+  },
+  "dependencies": {
+    "commander": "^13.1.0",
+    "ink": "^5.1.0",
+    "ink-spinner": "^5.0.0",
+    "ink-text-input": "^6.0.0",
+    "react": "^18.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^20.17.19",
+    "@types/react": "^18.3.18",
+    "tsx": "^4.19.3",
+    "typescript": "^5.7.3"
+  }
+}
