@@ -183,6 +183,46 @@ export async function downloadDistillation(format: 'openai' | 'sharegpt' = 'open
   return res.text();
 }
 
+export async function startCliDevice(deviceName: string, osInfo: string): Promise<{ challenge_id: string; expires_in: number }> {
+  const { apiBase } = loadConfig();
+  const res = await fetch(`${apiBase}/auth/cli-device/start`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ device_name: deviceName, os_info: osInfo }),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  }
+  return (await res.json()) as { challenge_id: string; expires_in: number };
+}
+
+export async function pollCliDevice(challengeId: string): Promise<{
+  status: 'pending' | 'approved';
+  access_token?: string;
+  hash_id?: string;
+  email?: string;
+  name?: string;
+  role?: string;
+}> {
+  const { apiBase } = loadConfig();
+  const res = await fetch(`${apiBase}/auth/cli-device/${encodeURIComponent(challengeId)}/poll`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({}),
+  });
+  if (!res.ok) {
+    throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+  }
+  return (await res.json()) as {
+    status: 'pending' | 'approved';
+    access_token?: string;
+    hash_id?: string;
+    email?: string;
+    name?: string;
+    role?: string;
+  };
+}
+
 export async function streamChat(
   params: {
     hashId: string;

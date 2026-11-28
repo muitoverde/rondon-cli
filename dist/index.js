@@ -2,11 +2,11 @@
 import { jsx as _jsx } from "react/jsx-runtime";
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
-import readline from 'node:readline/promises';
+import os from 'node:os';
 import { Command } from 'commander';
 import { render } from 'ink';
 import { App } from './components/App.js';
-import { downloadDistillation, exchangeCliCode, fetchObservability, fetchProfiles, fetchSessions, fetchToolPackages, loginCli, streamChat } from './lib/api.js';
+import { downloadDistillation, fetchObservability, fetchProfiles, fetchSessions, fetchToolPackages, loginCli, pollCliDevice, startCliDevice, streamChat } from './lib/api.js';
 import { formatToolCatalog, splitThoughtAndAnswer } from './lib/format.js';
 import { clearAuth, loadConfig, saveConfig } from './lib/config.js';
 import { createPilotExecutor, PILOT_PROFILE_ID } from './lib/pilot.js';
@@ -22,30 +22,32 @@ function openBrowser(url) {
     }
 }
 async function runBrowserCodeLogin(apiBase) {
-    const authUrl = `https://admin.muitoverde.com.br/cli-login?server=${encodeURIComponent(apiBase)}`;
-    console.log('Abrindo CRM Muito Verde (admin.muitoverde.com.br) para gerar o codigo de acesso...');
+    const deviceName = os.hostname() || 'terminal';
+    const osInfo = `${os.platform()} ${os.arch()}`;
+    const { challenge_id, expires_in } = await startCliDevice(deviceName, osInfo);
+    const authUrl = `https://admin.muitoverde.com.br/cli-login?challenge=${encodeURIComponent(challenge_id)}`;
+    console.log('Abrindo CRM Muito Verde para confirmar este terminal...');
     console.log(`Se nao abrir automaticamente, acesse:\n${authUrl}\n`);
+    console.log('Aguardando aprovacao no navegador...');
     openBrowser(authUrl);
-    const rl = readline.createInterface({ input: process.stdin, output: process.stdout });
-    try {
-        const code = (await rl.question('Cole o codigo exibido no modal (ex: MV-XXXX-XXXX): ')).trim();
-        if (!code) {
-            throw new Error('Nenhum codigo informado.');
+    const deadline = Date.now() + (expires_in || 300) * 1000;
+    while (Date.now() < deadline) {
+        await new Promise((r) => setTimeout(r, 2000));
+        const res = await pollCliDevice(challenge_id);
+        if (res.status === 'approved' && res.hash_id) {
+            const saved = saveConfig({
+                apiBase,
+                accessToken: res.access_token || '',
+                hashId: res.hash_id,
+                email: res.email || '',
+                name: res.name,
+                role: res.role || 'member',
+            });
+            console.log(`Login concluido: ${saved.email} (perfil: ${saved.role})`);
+            return;
         }
-        const res = await exchangeCliCode(code);
-        const saved = saveConfig({
-            apiBase,
-            accessToken: res.access_token || '',
-            hashId: res.hash_id,
-            email: res.email || '',
-            name: res.name,
-            role: res.role || 'member',
-        });
-        console.log(`Login concluido: ${saved.email} (perfil: ${saved.role}) em ${saved.apiBase}`);
     }
-    finally {
-        rl.close();
-    }
+    throw new Error('Tempo limite de autorizacao expirado. Execute: rondon login');
 }
 const program = new Command();
 program

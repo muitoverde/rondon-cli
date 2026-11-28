@@ -120,6 +120,30 @@ export async function downloadDistillation(format = 'openai') {
     }
     return res.text();
 }
+export async function startCliDevice(deviceName, osInfo) {
+    const { apiBase } = loadConfig();
+    const res = await fetch(`${apiBase}/auth/cli-device/start`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ device_name: deviceName, os_info: osInfo }),
+    });
+    if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    return (await res.json());
+}
+export async function pollCliDevice(challengeId) {
+    const { apiBase } = loadConfig();
+    const res = await fetch(`${apiBase}/auth/cli-device/${encodeURIComponent(challengeId)}/poll`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({}),
+    });
+    if (!res.ok) {
+        throw new Error(`HTTP ${res.status}: ${await res.text()}`);
+    }
+    return (await res.json());
+}
 export async function streamChat(params, handlers) {
     const { apiBase } = loadConfig();
     const pilot = params.model === PILOT_PROFILE_ID;
