@@ -9,6 +9,7 @@ import { App } from './components/App.js';
 import { downloadDistillation, fetchObservability, fetchProfiles, fetchSessions, fetchToolPackages, loginCli, pollCliDevice, startCliDevice, streamChat } from './lib/api.js';
 import { formatToolCatalog, splitThoughtAndAnswer } from './lib/format.js';
 import { clearAuth, loadConfig, saveConfig } from './lib/config.js';
+import { createLocalWorkspaceExecutor } from './lib/local_executor.js';
 import { createPilotExecutor, PILOT_PROFILE_ID } from './lib/pilot.js';
 
 function openBrowser(url: string) {
@@ -57,12 +58,13 @@ const program = new Command();
 program
   .name('rondon')
   .description('rondon.ia — CLI Agentico Muito Verde')
-  .version('1.0.0')
+  .version('1.2.0')
   .option('-p, --prompt <texto>', 'Executa uma instrucao unica em modo headless')
   .option('-m, --model <modelo>', 'Sobrescreve o motor LLM padrao')
   .option('--workspace <caminho>', 'Diretório no servidor usado pelas ferramentas')
   .option('--pilot-workspace <caminho>', 'Workspace de demonstração no PC para execução local')
-  .action(async (opts: { prompt?: string; model?: string; workspace?: string; pilotWorkspace?: string }) => {
+  .option('--no-local', 'Desativa o acesso somente leitura aos arquivos da pasta local')
+  .action(async (opts: { prompt?: string; model?: string; workspace?: string; pilotWorkspace?: string; local?: boolean }) => {
     let cfg = loadConfig();
     const workspace = opts.workspace ?? process.cwd();
     if (opts.model) {
@@ -74,7 +76,11 @@ program
       process.exit(1);
     }
 
-    const executor = opts.pilotWorkspace ? await createPilotExecutor(opts.pilotWorkspace) : undefined;
+    const executor = opts.pilotWorkspace
+      ? await createPilotExecutor(opts.pilotWorkspace)
+      : opts.local === false
+        ? undefined
+        : await createLocalWorkspaceExecutor(workspace);
     if (opts.prompt) {
       let fullRaw = '';
       await streamChat(

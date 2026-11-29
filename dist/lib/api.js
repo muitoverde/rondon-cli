@@ -159,7 +159,8 @@ export async function streamChat(params, handlers) {
             workspace: pilot ? '' : params.workspace,
             model: params.model,
             session_id: params.sessionId,
-            ...(pilot ? { pilot_session_id: params.pilotSessionId, executor_id: params.executor?.id } : {}),
+            ...(params.executor ? { executor_id: params.executor.id } : {}),
+            ...(pilot ? { pilot_session_id: params.pilotSessionId } : {}),
         }),
         signal: params.signal,
     });
@@ -201,19 +202,27 @@ export async function streamChat(params, handlers) {
                         handlers.onProfile?.(profile, confirmedPilotSession);
                     }
                 }
-                else if (pilot && evt.type === 'client_tool' && runId && /^[a-f0-9]{32}$/.test(runId) &&
-                    confirmedPilotSession && evt.pilot_session_id === confirmedPilotSession && params.executor) {
+                else if (evt.type === 'client_tool' && runId && /^[a-f0-9]{32}$/.test(runId) && params.executor) {
                     const executor = params.executor;
-                    const sessionId = confirmedPilotSession;
-                    void (async () => {
-                        const result = await executor.inspect(evt.operation, evt.arguments, params.signal);
-                        await fetch(`${apiBase}/pilot/calls/${runId}/result`, {
-                            method: 'POST', headers, signal: params.signal,
-                            body: JSON.stringify({ ...result, session_id: sessionId, executor_id: executor.id }),
-                        });
-                    })().catch(() => {
-                        // The server completes the pending call with a timeout if delivery fails.
-                    });
+                    if (pilot && confirmedPilotSession && evt.pilot_session_id === confirmedPilotSession) {
+                        const sessionId = confirmedPilotSession;
+                        void (async () => {
+                            const result = await executor.inspect(evt.operation, evt.arguments, params.signal);
+                            await fetch(`${apiBase}/pilot/calls/${runId}/result`, {
+                                method: 'POST', headers, signal: params.signal,
+                                body: JSON.stringify({ ...result, session_id: sessionId, executor_id: executor.id }),
+                            });
+                        })().catch(() => { });
+                    }
+                    else if (!pilot && evt.executor_id === executor.id) {
+                        void (async () => {
+                            const result = await executor.inspect(evt.operation, evt.arguments, params.signal);
+                            await fetch(`${apiBase}/client-tools/${runId}/result`, {
+                                method: 'POST', headers, signal: params.signal,
+                                body: JSON.stringify({ ...result, executor_id: executor.id }),
+                            });
+                        })().catch(() => { });
+                    }
                 }
                 else if (evt.type === 'content' && typeof evt.data === 'string') {
                     handlers.onToken(evt.data);
